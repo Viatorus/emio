@@ -39,8 +39,15 @@ set(emio_test_sources
         test_writer.cpp
 )
 
+if (NOT DEFINED EMIO_TEST_AGAINST_FMT)
+    set(EMIO_TEST_AGAINST_FMT ON)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+        set(EMIO_TEST_AGAINST_FMT OFF)
+    endif ()
+endif ()
+
 # {fmt} 9.1.1 does not build with Clang 20 or newer.
-if (NOT (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20))
+if (EMIO_TEST_AGAINST_FMT)
     list(APPEND emio_test_sources test_format_emio_vs_fmt.cpp)
 endif ()
 
@@ -49,8 +56,11 @@ add_executable(emio_test ${emio_test_sources})
 target_link_libraries(emio_test
         Catch2::Catch2WithMain
         emio::emio
-        fmt::fmt
 )
+
+if (EMIO_TEST_AGAINST_FMT)
+    target_link_libraries(emio_test fmt::fmt)
+endif ()
 
 target_compile_features(emio_test PRIVATE cxx_std_20)
 

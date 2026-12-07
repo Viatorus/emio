@@ -13,8 +13,6 @@
 #include <emio/ranges.hpp>
 
 // Other includes.
-#include <fmt/ranges.h>
-
 #include <catch2/catch_test_macros.hpp>
 #include <emio/format.hpp>
 #include <list>
