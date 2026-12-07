@@ -27,4 +27,29 @@ target_link_libraries(emio_compile_freestanding
 target_compile_features(emio_compile_freestanding PRIVATE cxx_std_20)
 target_compile_options(emio_compile_freestanding PRIVATE -ffreestanding)
 
+# Consumer-style build of the double formatter. -O2 is required: GCC reports
+# -Wmaybe-uninitialized only after inlining, which does not happen at -O0.
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_executable(emio_compile_maybe_uninitialized maybe_uninitialized.cpp)
+
+    target_link_libraries(emio_compile_maybe_uninitialized
+            emio::emio
+    )
+
+    target_compile_features(emio_compile_maybe_uninitialized PRIVATE cxx_std_20)
+    target_compile_options(emio_compile_maybe_uninitialized PRIVATE
+            -O2
+            -Wall
+            -Wextra
+            -Wpedantic
+            -Wnon-virtual-dtor
+            -Wnull-dereference
+            -Wdouble-promotion
+            -Wold-style-cast
+            -Wshadow
+            -Werror
+            $<$<CXX_COMPILER_ID:GNU>:-Wmaybe-uninitialized>
+    )
+endif ()
+
 add_folders(CompileTest)
