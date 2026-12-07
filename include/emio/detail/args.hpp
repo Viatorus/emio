@@ -7,6 +7,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -19,7 +20,7 @@ namespace emio::detail {
 
 template <size_t Size, size_t Alignment>
 struct byte_storage {
-  alignas(Alignment) std::byte bytes[Size];
+  alignas(Alignment) std::array<std::byte, Size> bytes;
 };
 
 template <typename... Models>
@@ -38,7 +39,7 @@ class validation_arg {
     static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
     static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes));
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()));
   }
 
   validation_arg(const validation_arg&) = delete;
@@ -50,7 +51,7 @@ class validation_arg {
 
   result<void> validate(reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(storage_.bytes)->validate(format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->validate(format_rdr);
   }
 
  private:
@@ -101,7 +102,7 @@ class arg {
     static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
     static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes), value);
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()), value);
   }
 
   arg(const arg&) = delete;
@@ -112,7 +113,7 @@ class arg {
 
   result<void> process_arg(Input& input, reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(storage_.bytes)->process_arg(input, format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->process_arg(input, format_rdr);
   }
 
  private:
