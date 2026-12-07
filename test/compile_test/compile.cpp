@@ -32,7 +32,7 @@ consteval auto created_with_iterator_buffer() {
   return storage;
 }
 
-extern "C" int main() {
+int main() {
   const auto a = created_with_span_buffer();
   const auto b = created_with_static_buffer();
   const auto c = created_with_memory_buffer();

@@ -553,7 +553,10 @@ constexpr bool operator==(const result<T>& left, const result<U>& right) noexcep
  * - left.has_value() && left.value() == right
  */
 template <typename T, typename U>
-  requires(!detail::is_result_v<U> && std::equality_comparable_with<T, U>)
+  requires(!detail::is_result_v<U> &&
+           requires(const T& value, const U& other) {
+             { value == other } -> std::convertible_to<bool>;
+           })
 constexpr bool operator==(const result<T>& left, const U& right) noexcept {
   if (left.has_value()) {
     return left.value() == right;
