@@ -39,14 +39,6 @@ set(emio_test_sources
         test_writer.cpp
 )
 
-if (NOT DEFINED EMIO_TEST_AGAINST_FMT)
-    set(EMIO_TEST_AGAINST_FMT ON)
-    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
-        set(EMIO_TEST_AGAINST_FMT OFF)
-    endif ()
-endif ()
-
-# {fmt} 9.1.1 does not build with Clang 20 or newer.
 if (EMIO_TEST_AGAINST_FMT)
     list(APPEND emio_test_sources test_format_emio_vs_fmt.cpp)
 endif ()

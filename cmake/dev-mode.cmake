@@ -3,9 +3,10 @@ include(cmake/folders.cmake)
 set_property(GLOBAL PROPERTY CTEST_TARGETS_ADDED 1)
 include(CTest)
 
-# {fmt} 9.1.1 does not build with Clang 20 or newer.
+# {fmt} 9.1.1 does not build with Clang 20 or newer, nor as C++26.
 set(EMIO_TEST_AGAINST_FMT ON)
-if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+if ((CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+        OR CMAKE_CXX_STANDARD VERSION_GREATER_EQUAL 26)
     set(EMIO_TEST_AGAINST_FMT OFF)
 endif ()
 
