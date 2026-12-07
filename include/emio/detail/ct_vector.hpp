@@ -92,6 +92,11 @@ class ct_vector {
   }
 
   constexpr void reserve(size_t new_size) noexcept {
+    reserve(new_size, size_);
+  }
+
+  // preserved is the number of initialized bytes that must be kept.
+  constexpr void reserve(size_t new_size, size_t preserved) noexcept {
     if (new_size < StorageSize && !hold_external()) {
       size_ = new_size;
       return;
@@ -101,10 +106,10 @@ class ct_vector {
     if (capacity_ < new_size) {
       // NOLINTNEXTLINE(bugprone-unhandled-exception-at-new): char types cannot throw
       Char* new_data = new Char[new_size];  // NOLINT(cppcoreguidelines-owning-memory)
-      copy_n(data_, size_, new_data);
+      copy_n(data_, preserved, new_data);
       if (EMIO_Z_INTERNAL_IS_CONST_EVAL) {
         // Required at compile-time because another reserve could happen without previous write to the data.
-        fill_n(new_data + size_, new_size - size_, 0);
+        fill_n(new_data + preserved, new_size - preserved, 0);
       }
       std::swap(new_data, data_);
       capacity_ = new_size;

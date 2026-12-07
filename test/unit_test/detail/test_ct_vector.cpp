@@ -311,3 +311,59 @@ TEST_CASE("ct_vector") {
     check_gang_of_5(vec);
   }
 }
+
+TEST_CASE("ct_vector reserve copies only the preserved prefix", "[ct_vector]") {
+  // Test strategy:
+  // * Fill a vector, then grow it while naming a prefix shorter than size().
+  // Expected: The prefix is kept. At compile time the tail is zero, so the bytes past the prefix were not copied.
+
+  using emio::detail::ct_vector;
+
+  constexpr auto grow_with_prefix = [] {
+    bool result = true;
+
+    ct_vector<char, 4> vec;
+    vec.reserve(8);
+    std::fill(vec.data(), vec.data() + vec.size(), 'Z');
+    vec.data()[0] = 'a';
+    vec.data()[1] = 'b';
+    vec.data()[2] = 'c';
+
+    vec.reserve(20, 3);
+    result &= vec.size() == 20;
+    result &= vec.capacity() >= 20;
+    result &= std::string_view{vec.data(), 3} == "abc";
+    for (size_t i = 3; i < vec.size(); ++i) {
+      result &= vec.data()[i] == '\0';
+    }
+
+    ct_vector<char, 4> empty;
+    empty.reserve(4);
+    std::fill(empty.data(), empty.data() + empty.size(), 'Z');
+    empty.reserve(12, 0);
+    result &= empty.size() == 12;
+    result &= empty.capacity() >= 12;
+    for (size_t i = 0; i < empty.size(); ++i) {
+      result &= empty.data()[i] == '\0';
+    }
+    return result;
+  };
+
+  SECTION("compile-time") {
+    STATIC_CHECK(grow_with_prefix());
+  }
+  SECTION("runtime") {
+    ct_vector<char, 4> vec;
+    vec.reserve(8);
+    std::fill(vec.data(), vec.data() + vec.size(), 'Z');
+    vec.data()[0] = 'a';
+    vec.data()[1] = 'b';
+    vec.data()[2] = 'c';
+
+    vec.reserve(20, 3);
+    CHECK(vec.size() == 20);
+    CHECK(vec.capacity() >= 20);
+    // The tail was not copied and stays uninitialized at runtime, so only the prefix is read back.
+    CHECK(std::string_view{vec.data(), 3} == "abc");
+  }
+}

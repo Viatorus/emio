@@ -220,7 +220,8 @@ class memory_buffer final : public buffer {
  protected:
   constexpr result<std::span<char>> request_write_area(const size_t used, const size_t size) noexcept override {
     const size_t new_size = vec_.size() + size;
-    vec_.reserve(new_size);
+    const size_t preserved = used_ + used;
+    vec_.reserve(new_size, preserved);
     used_ += used;
     const std::span<char> area{vec_.data() + used_, size};
     this->set_write_area(area);
