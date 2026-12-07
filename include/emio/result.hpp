@@ -24,8 +24,9 @@
  * calling function.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRYV(expr) \
-  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr) EMIO_Z_INTERNAL_IGNORE_C2Y_END
+#define EMIO_TRYV(expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr) \
+      EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 /**
  * Evaluates an expression. If successful, assigns the value to a declaration. If unsuccessful, immediately returns from
@@ -33,8 +34,9 @@
  * @param var The declaration to assign the value to.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRY(var, expr) \
-  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr) EMIO_Z_INTERNAL_IGNORE_C2Y_END
+#define EMIO_TRY(var, expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr) \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 namespace emio {
 

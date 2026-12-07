@@ -32,7 +32,7 @@ namespace emio::detail {
 
 // Also silence it at the expansion of EMIO_TRY, in case Clang reports the warning there instead.
 #if defined(__clang__) && __clang_major__ >= 21
-#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN                                                          \
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN \
     _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wc2y-extensions\"")
 #  define EMIO_Z_INTERNAL_IGNORE_C2Y_END _Pragma("clang diagnostic pop")
 #else
