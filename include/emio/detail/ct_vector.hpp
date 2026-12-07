@@ -106,6 +106,7 @@ class ct_vector {
     if (capacity_ < new_size) {
       // NOLINTNEXTLINE(bugprone-unhandled-exception-at-new): char types cannot throw
       Char* new_data = new Char[new_size];  // NOLINT(cppcoreguidelines-owning-memory)
+      preserved = std::min(preserved, new_size);
       copy_n(data_, preserved, new_data);
       if (EMIO_Z_INTERNAL_IS_CONST_EVAL) {
         // Required at compile-time because another reserve could happen without previous write to the data.

@@ -27,4 +27,14 @@ target_link_libraries(emio_compile_freestanding
 target_compile_features(emio_compile_freestanding PRIVATE cxx_std_20)
 target_compile_options(emio_compile_freestanding PRIVATE -ffreestanding)
 
+# Some libstdc++ 16 versions are broken in freestanding mode with C++26. 
+# See https://gcc.gnu.org/bugzilla/show_bug.cgi?id=125450
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_FLAGS -ffreestanding)
+check_cxx_source_compiles("#include <optional>\nint main() { return 0; }" EMIO_FREESTANDING_OPTIONAL_WORKS)
+unset(CMAKE_REQUIRED_FLAGS)
+if (NOT EMIO_FREESTANDING_OPTIONAL_WORKS)
+    set_target_properties(emio_compile_freestanding PROPERTIES CXX_STANDARD 23)
+endif ()
+
 add_folders(CompileTest)
