@@ -3,7 +3,14 @@ include(cmake/folders.cmake)
 set_property(GLOBAL PROPERTY CTEST_TARGETS_ADDED 1)
 include(CTest)
 
-if (BUILD_TESTING OR BUILD_SIZE_COVERAGE)
+# {fmt} 9.1.1 does not build with Clang 20 or newer, nor as C++26.
+set(EMIO_TEST_AGAINST_FMT ON)
+if ((CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+        OR CMAKE_CXX_STANDARD VERSION_GREATER_EQUAL 26)
+    set(EMIO_TEST_AGAINST_FMT OFF)
+endif ()
+
+if ((BUILD_TESTING OR BUILD_SIZE_COVERAGE) AND EMIO_TEST_AGAINST_FMT)
     set(CMAKE_MODULE_PATH
             CACHE INTERNAL
             FORCE
@@ -43,7 +50,9 @@ endif ()
 
 
 if (BUILD_TESTING)
-    add_subdirectory(test/benchmark)
+    if (EMIO_TEST_AGAINST_FMT)
+        add_subdirectory(test/benchmark)
+    endif ()
     add_subdirectory(test/compile_test)
     add_subdirectory(test/static_analysis)
     add_subdirectory(test/unit_test)

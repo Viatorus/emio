@@ -10,7 +10,7 @@ if (PROJECT_IS_TOP_LEVEL)
     enable_testing()
 endif ()
 
-add_executable(emio_test
+set(emio_test_sources
         detail/test_bignum.cpp
         detail/test_bitset.cpp
         detail/test_conversion.cpp
@@ -23,7 +23,6 @@ add_executable(emio_test
         test_format.cpp
         test_format_api.cpp
         test_format_as.cpp
-        test_format_emio_vs_fmt.cpp
         test_format_string.cpp
         test_format_to_api.cpp
         test_format_could_fail_api.cpp
@@ -40,11 +39,20 @@ add_executable(emio_test
         test_writer.cpp
 )
 
+if (EMIO_TEST_AGAINST_FMT)
+    list(APPEND emio_test_sources test_format_emio_vs_fmt.cpp)
+endif ()
+
+add_executable(emio_test ${emio_test_sources})
+
 target_link_libraries(emio_test
         Catch2::Catch2WithMain
         emio::emio
-        fmt::fmt
 )
+
+if (EMIO_TEST_AGAINST_FMT)
+    target_link_libraries(emio_test fmt::fmt)
+endif ()
 
 target_compile_features(emio_test PRIVATE cxx_std_20)
 

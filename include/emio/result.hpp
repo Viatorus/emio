@@ -24,7 +24,9 @@
  * calling function.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRYV(expr) EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr)
+#define EMIO_TRYV(expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr) \
+      EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 /**
  * Evaluates an expression. If successful, assigns the value to a declaration. If unsuccessful, immediately returns from
@@ -32,7 +34,9 @@
  * @param var The declaration to assign the value to.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRY(var, expr) EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr)
+#define EMIO_TRY(var, expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr) \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 namespace emio {
 
@@ -549,7 +553,10 @@ constexpr bool operator==(const result<T>& left, const result<U>& right) noexcep
  * - left.has_value() && left.value() == right
  */
 template <typename T, typename U>
-  requires(!detail::is_result_v<U> && std::equality_comparable_with<T, U>)
+  requires(!detail::is_result_v<U> &&
+           requires(const T& value, const U& other) {
+             { value == other } -> std::convertible_to<bool>;
+           })
 constexpr bool operator==(const result<T>& left, const U& right) noexcept {
   if (left.has_value()) {
     return left.value() == right;

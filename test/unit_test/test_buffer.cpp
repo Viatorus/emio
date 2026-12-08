@@ -308,6 +308,50 @@ TEST_CASE("memory_buffer at compile-time", "[buffer]") {
   STATIC_CHECK(success);
 }
 
+TEST_CASE("memory_buffer grows after a partial write area", "[buffer]") {
+  // Test strategy:
+  // * Hand out and fill only part of the initial area, leaving the rest of that area unwritten.
+  // * Request a new area that does not fit in the remaining capacity, so the buffer reallocates.
+  // * Do that once with an empty prefix, which is the first growth while formatting a long number.
+  // Expected: The written prefix is kept and the new area is appended directly after it.
+
+  constexpr auto grow_after_partial_write = [] {
+    bool result = true;
+
+    emio::memory_buffer<8> partial;
+    emio::result<std::span<char>> area = partial.get_write_area_of(3);
+    result &= area.has_value();
+    result &= area->size() == 3;
+    fill(area, 'a');
+    result &= partial.view() == "aaa";
+
+    area = partial.get_write_area_of(20);
+    result &= area.has_value();
+    result &= area->size() == 20;
+    fill(area, 'b');
+    result &= partial.view().size() == 23;
+    result &= partial.view().substr(0, 3) == "aaa";
+    result &= partial.view().substr(3) == "bbbbbbbbbbbbbbbbbbbb";
+    result &= partial.capacity() >= partial.view().size();
+
+    emio::memory_buffer<8> untouched;
+    area = untouched.get_write_area_of(30);
+    result &= area.has_value();
+    result &= area->size() == 30;
+    fill(area, 'q');
+    result &= untouched.view().size() == 30;
+    result &= untouched.view().find_first_not_of('q') == std::string_view::npos;
+    return result;
+  };
+
+  SECTION("compile-time") {
+    STATIC_CHECK(grow_after_partial_write());
+  }
+  SECTION("runtime") {
+    CHECK(grow_after_partial_write());
+  }
+}
+
 TEST_CASE("span_buffer", "[buffer]") {
   // Test strategy:
   // * Construct a span_buffer from an std::array.

@@ -18,7 +18,27 @@ namespace emio::detail {
 // Helper macros for generating an unique name.
 #define EMIO_Z_INTERNAL_GLUE2(x, y) x##y
 #define EMIO_Z_INTERNAL_GLUE(x, y) EMIO_Z_INTERNAL_GLUE2(x, y)
+
+// Clang 21 treats __COUNTER__ as a C2y extension and warns under -Wpedantic (-Wc2y-extensions).
+// The diagnostic is attached to the spelling of this macro, so silence it here.
+#if defined(__clang__) && __clang_major__ >= 21
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wc2y-extensions"
+#endif
 #define EMIO_Z_INTERNAL_UNIQUE_NAME EMIO_Z_INTERNAL_GLUE(_emio_try_unique_name_temporary, __COUNTER__)
+#if defined(__clang__) && __clang_major__ >= 21
+#  pragma clang diagnostic pop
+#endif
+
+// Also silence it at the expansion of EMIO_TRY, in case Clang reports the warning there instead.
+#if defined(__clang__) && __clang_major__ >= 21
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN \
+    _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wc2y-extensions\"")
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_END _Pragma("clang diagnostic pop")
+#else
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_END
+#endif
 
 #define EMIO_Z_INTERNAL_TRYV(name, expr)                     \
   do {                                                       \

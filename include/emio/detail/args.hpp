@@ -6,6 +6,10 @@
 
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -13,6 +17,14 @@
 #include "validated_string_storage.hpp"
 
 namespace emio::detail {
+
+template <size_t Size, size_t Alignment>
+struct byte_storage {
+  alignas(Alignment) std::array<std::byte, Size> bytes;
+};
+
+template <typename... Models>
+using storage_for = byte_storage<std::max({sizeof(Models)...}), std::max({alignof(Models)...})>;
 
 /**
  * Type erased argument to validate.
@@ -23,8 +35,11 @@ class validation_arg {
   template <typename T>
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): will be initialized in constructor
   explicit validation_arg(std::type_identity<T> /*unused*/) noexcept {
+    using model_type = model_t<typename Trait<T>::unified_type>;
+    static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
+    static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_t<typename Trait<T>::unified_type>*>(&storage_));
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()));
   }
 
   validation_arg(const validation_arg&) = delete;
@@ -36,7 +51,7 @@ class validation_arg {
 
   result<void> validate(reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(&storage_)->validate(format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->validate(format_rdr);
   }
 
  private:
@@ -71,7 +86,7 @@ class validation_arg {
     ~model_t() = default;
   };
 
-  std::aligned_storage_t<sizeof(model_t<int>)> storage_;
+  storage_for<model_t<int>> storage_;
 };
 
 /**
@@ -83,8 +98,11 @@ class arg {
   template <typename T>
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): will be initialized in constructor
   explicit arg(T& value) noexcept {
+    using model_type = model_t<typename Trait<T>::unified_type>;
+    static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
+    static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_t<typename Trait<T>::unified_type>*>(&storage_), value);
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()), value);
   }
 
   arg(const arg&) = delete;
@@ -95,7 +113,7 @@ class arg {
 
   result<void> process_arg(Input& input, reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(&storage_)->process_arg(input, format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->process_arg(input, format_rdr);
   }
 
  private:
@@ -134,7 +152,7 @@ class arg {
     T value_;
   };
 
-  std::aligned_storage_t<sizeof(model_t<std::string_view>)> storage_;
+  storage_for<model_t<std::string_view>, model_t<double>, model_t<std::uint64_t>, model_t<void*>> storage_;
 };
 
 template <typename Arg>
