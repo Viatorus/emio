@@ -93,7 +93,27 @@ namespace emio::detail {
 // Helper macros for generating an unique name.
 #define EMIO_Z_INTERNAL_GLUE2(x, y) x##y
 #define EMIO_Z_INTERNAL_GLUE(x, y) EMIO_Z_INTERNAL_GLUE2(x, y)
+
+// Clang 21 treats __COUNTER__ as a C2y extension and warns under -Wpedantic (-Wc2y-extensions).
+// The diagnostic is attached to the spelling of this macro, so silence it here.
+#if defined(__clang__) && __clang_major__ >= 21
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wc2y-extensions"
+#endif
 #define EMIO_Z_INTERNAL_UNIQUE_NAME EMIO_Z_INTERNAL_GLUE(_emio_try_unique_name_temporary, __COUNTER__)
+#if defined(__clang__) && __clang_major__ >= 21
+#  pragma clang diagnostic pop
+#endif
+
+// Also silence it at the expansion of EMIO_TRY, in case Clang reports the warning there instead.
+#if defined(__clang__) && __clang_major__ >= 21
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN \
+    _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wc2y-extensions\"")
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_END _Pragma("clang diagnostic pop")
+#else
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN
+#  define EMIO_Z_INTERNAL_IGNORE_C2Y_END
+#endif
 
 #define EMIO_Z_INTERNAL_TRYV(name, expr)                     \
   do {                                                       \
@@ -513,7 +533,9 @@ constexpr const char* end(const T& obj) noexcept {
  * calling function.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRYV(expr) EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr)
+#define EMIO_TRYV(expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRYV(EMIO_Z_INTERNAL_UNIQUE_NAME, expr) \
+      EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 /**
  * Evaluates an expression. If successful, assigns the value to a declaration. If unsuccessful, immediately returns from
@@ -521,7 +543,9 @@ constexpr const char* end(const T& obj) noexcept {
  * @param var The declaration to assign the value to.
  * @param expr The expression to evaluate.
  */
-#define EMIO_TRY(var, expr) EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr)
+#define EMIO_TRY(var, expr)                                                                    \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_BEGIN EMIO_Z_INTERNAL_TRY(EMIO_Z_INTERNAL_UNIQUE_NAME, var, expr) \
+  EMIO_Z_INTERNAL_IGNORE_C2Y_END
 
 namespace emio {
 
@@ -1038,7 +1062,10 @@ constexpr bool operator==(const result<T>& left, const result<U>& right) noexcep
  * - left.has_value() && left.value() == right
  */
 template <typename T, typename U>
-  requires(!detail::is_result_v<U> && std::equality_comparable_with<T, U>)
+  requires(!detail::is_result_v<U> &&
+           requires(const T& value, const U& other) {
+             { value == other } -> std::convertible_to<bool>;
+           })
 constexpr bool operator==(const result<T>& left, const U& right) noexcept {
   if (left.has_value()) {
     return left.value() == right;
@@ -1632,6 +1659,11 @@ class ct_vector {
   }
 
   constexpr void reserve(size_t new_size) noexcept {
+    reserve(new_size, size_);
+  }
+
+  // preserved is the number of initialized bytes that must be kept.
+  constexpr void reserve(size_t new_size, size_t preserved) noexcept {
     if (new_size < StorageSize && !hold_external()) {
       size_ = new_size;
       return;
@@ -1641,10 +1673,11 @@ class ct_vector {
     if (capacity_ < new_size) {
       // NOLINTNEXTLINE(bugprone-unhandled-exception-at-new): char types cannot throw
       Char* new_data = new Char[new_size];  // NOLINT(cppcoreguidelines-owning-memory)
-      copy_n(data_, size_, new_data);
+      preserved = std::min(preserved, new_size);
+      copy_n(data_, preserved, new_data);
       if (EMIO_Z_INTERNAL_IS_CONST_EVAL) {
         // Required at compile-time because another reserve could happen without previous write to the data.
-        fill_n(new_data + size_, new_size - size_, 0);
+        fill_n(new_data + preserved, new_size - preserved, 0);
       }
       std::swap(new_data, data_);
       capacity_ = new_size;
@@ -1887,7 +1920,8 @@ class memory_buffer final : public buffer {
  protected:
   constexpr result<std::span<char>> request_write_area(const size_t used, const size_t size) noexcept override {
     const size_t new_size = vec_.size() + size;
-    vec_.reserve(new_size);
+    const size_t preserved = used_ + used;
+    vec_.reserve(new_size, preserved);
     used_ += used;
     const std::span<char> area{vec_.data() + used_, size};
     this->set_write_area(area);
@@ -2725,6 +2759,10 @@ class writer {
 //
 // For the license information refer to emio.hpp
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -2802,6 +2840,14 @@ class validated_string_storage {
 
 namespace emio::detail {
 
+template <size_t Size, size_t Alignment>
+struct byte_storage {
+  alignas(Alignment) std::array<std::byte, Size> bytes;
+};
+
+template <typename... Models>
+using storage_for = byte_storage<std::max({sizeof(Models)...}), std::max({alignof(Models)...})>;
+
 /**
  * Type erased argument to validate.
  */
@@ -2811,8 +2857,11 @@ class validation_arg {
   template <typename T>
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): will be initialized in constructor
   explicit validation_arg(std::type_identity<T> /*unused*/) noexcept {
+    using model_type = model_t<typename Trait<T>::unified_type>;
+    static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
+    static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_t<typename Trait<T>::unified_type>*>(&storage_));
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()));
   }
 
   validation_arg(const validation_arg&) = delete;
@@ -2824,7 +2873,7 @@ class validation_arg {
 
   result<void> validate(reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(&storage_)->validate(format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->validate(format_rdr);
   }
 
  private:
@@ -2859,7 +2908,7 @@ class validation_arg {
     ~model_t() = default;
   };
 
-  std::aligned_storage_t<sizeof(model_t<int>)> storage_;
+  storage_for<model_t<int>> storage_;
 };
 
 /**
@@ -2871,8 +2920,11 @@ class arg {
   template <typename T>
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): will be initialized in constructor
   explicit arg(T& value) noexcept {
+    using model_type = model_t<typename Trait<T>::unified_type>;
+    static_assert(sizeof(model_type) <= sizeof(storage_.bytes));
+    static_assert(alignof(model_type) <= alignof(decltype(storage_)));
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to use the storage
-    std::construct_at(reinterpret_cast<model_t<typename Trait<T>::unified_type>*>(&storage_), value);
+    std::construct_at(reinterpret_cast<model_type*>(storage_.bytes.data()), value);
   }
 
   arg(const arg&) = delete;
@@ -2883,7 +2935,7 @@ class arg {
 
   result<void> process_arg(Input& input, reader& format_rdr) const noexcept {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): only way to get the object back
-    return reinterpret_cast<const concept_t*>(&storage_)->process_arg(input, format_rdr);
+    return reinterpret_cast<const concept_t*>(storage_.bytes.data())->process_arg(input, format_rdr);
   }
 
  private:
@@ -2922,7 +2974,7 @@ class arg {
     T value_;
   };
 
-  std::aligned_storage_t<sizeof(model_t<std::string_view>)> storage_;
+  storage_for<model_t<std::string_view>, model_t<double>, model_t<std::uint64_t>, model_t<void*>> storage_;
 };
 
 template <typename Arg>
